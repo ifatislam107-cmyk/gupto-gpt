@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Guptogpt</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="theme-color" content="#10a37f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f7f7f8;--card:#fff;--tx:#111;--bd:#e5e5e5;--in:#fff}
+[data-theme=dark]{--bg:#121212;--card:#1e1e1e;--tx:#eee;--bd:#333;--in:#262626}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--tx);height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--bd)}
+header b{font-size:20px}header div button{background:none;font-size:20px;padding:6px 10px;color:var(--tx)}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.m{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word}
+.u{align-self:flex-end;background:#10a37f;color:#fff}.a{align-self:flex-start;background:var(--card);border:1px solid var(--bd)}
+.m img{max-width:100%;border-radius:10px;margin-top:6px;display:block}
+#bar{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--bd);align-items:flex-end}
+#t{flex:1;resize:none;border:1px solid var(--bd);background:var(--in);color:var(--tx);border-radius:12px;padding:10px;font:inherit;max-height:120px}
+button,label.b{border:0;border-radius:12px;padding:10px 14px;background:#10a37f;color:#fff;font-size:16px;cursor:pointer}
+label.b{background:var(--bd);color:var(--tx)}#prev{padding:0 12px;font-size:13px;opacity:.7}
+</style></head><body>
+<header><b>Guptogpt</b><div><button id="th" title="ডার্ক মোড">🌙</button><button id="nw" title="নতুন চ্যাট">➕</button></div></header>
+<div id="chat"></div>
+<div id="prev"></div>
+<div id="bar">
+<label class="b">📎<input id="f" type="file" accept="image/*,video/*" multiple hidden></label>
+<textarea id="t" rows="1" placeholder="এখানে লিখুন... / Type here..."></textarea>
+<button id="s">➤</button></div>
+<script>
+const chat=document.getElementById("chat"),t=document.getElementById("t"),f=document.getElementById("f"),prev=document.getElementById("prev");
+const HELLO="হ্যালো! আমি Guptogpt। আমাকে যেকোনো প্রশ্ন করুন, ছবি/ভিডিও পাঠান বা ছবি বানাতে বলুন। Hi! You can talk to me in English too.";
+let history=[],pending=[],busy=false;
+const save=()=>{try{localStorage.setItem("gg_hist",JSON.stringify(history.slice(-40).map(m=>({role:m.role,content:m.content,note:m.note}))))}catch(e){}};
+// থিম
+function setTheme(d){document.documentElement.dataset.theme=d?"dark":"light";document.getElementById("th").textContent=d?"☀️":"🌙";try{localStorage.setItem("gg_dark",d?"1":"0")}catch(e){}}
+let dk=localStorage.getItem("gg_dark");setTheme(dk===null?matchMedia("(prefers-color-scheme:dark)").matches:dk==="1");
+document.getElementById("th").onclick=()=>setTheme(document.documentElement.dataset.theme!=="dark");
+// ছবি/ভিডিও
+function shrink(src,max=1024){return new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);r(c.toDataURL("image/jpeg",.8))};i.src=src})}
+const readURL=file=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(file)});
+async function videoFrames(file,n=4){const v=document.createElement("video");v.muted=true;v.src=URL.createObjectURL(file);await new Promise(r=>v.onloadedmetadata=r);const out=[];
+for(let i=1;i<=n;i++){v.currentTime=v.duration*i/(n+1);await new Promise(r=>v.onseeked=r);const c=document.createElement("canvas"),k=Math.min(1,768/Math.max(v.videoWidth,v.videoHeight));c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext("2d").drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL("image/jpeg",.8))}return out}
+f.onchange=async()=>{prev.textContent="প্রসেস হচ্ছে...";for(const file of f.files){if(file.type.startsWith("video/"))pending.push(...await videoFrames(file));else pending.push(await shrink(await readURL(file)))}
+pending=pending.slice(0,6);prev.textContent=pending.length?`📎 ${pending.length}টি ছবি/ফ্রেম সংযুক্ত`:"";f.value=""};
+// চ্যাট দেখানো
+function add(cls,text,imgs=[]){const d=document.createElement("div");d.className="m "+cls;d.textContent=text;imgs.forEach(s=>{const i=document.createElement("img");i.src=s;d.appendChild(i)});chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d}
+function typeOut(el,text,img){return new Promise(res=>{let i=0;const step=Math.max(2,Math.ceil(text.length/150));const iv=setInterval(()=>{i+=step;el.textContent=text.slice(0,i);chat.scrollTop=chat.scrollHeight;if(i>=text.length){clearInterval(iv);if(img){const e=document.createElement("img");e.src=img;el.appendChild(e);chat.scrollTop=chat.scrollHeight}res()}},20)})}
+function newChat(){history=[];pending=[];prev.textContent="";chat.innerHTML="";add("a",HELLO);save()}
+document.getElementById("nw").onclick=()=>{if(confirm("নতুন চ্যাট শুরু করবেন?"))newChat()};
+try{history=JSON.parse(localStorage.getItem("gg_hist")||"[]")}catch(e){history=[]}
+chat.innerHTML="";add("a",HELLO);history.forEach(m=>add(m.role==="user"?"u":"a",m.content+(m.note?"\n"+m.note:"")));
+async function send(){const text=t.value.trim();if(busy||(!text&&!pending.length))return;busy=true;const imgs=pending;pending=[];prev.textContent="";t.value="";
+add("u",text,imgs);history.push({role:"user",content:text,images:imgs,note:imgs.length?"[📎 ছবি পাঠানো হয়েছিল]":""});const w=add("a","ভাবছি...");
+try{const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.map((m,i)=>({role:m.role,content:m.content,images:i===history.length-1?m.images:[]}))})});const j=await r.json();if(j.error)throw new Error(j.error);
+await typeOut(w,j.text,j.image);history.push({role:"assistant",content:j.text,note:j.image?"[🎨 ছবি বানানো হয়েছিল]":""});save()}
+catch(e){w.textContent="দুঃখিত, সমস্যা হয়েছে: "+e.message;history.pop()}busy=false}
+document.getElementById("s").onclick=send;t.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}};
+if("serviceWorker"in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+</script></body></html>
